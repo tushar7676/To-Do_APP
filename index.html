@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planner — To-Do App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ░░ PAPER TEXTURE OVERLAY ░░ -->
+  <div class="paper-texture" aria-hidden="true"></div>
+
+  <!-- ░░ MODAL OVERLAY ░░ -->
+  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">New Task</h2>
+        <button class="modal-close" id="btn-modal-close" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="task-form" novalidate>
+        <!-- Hidden fields -->
+        <input type="hidden" id="task-id" />
+
+        <!-- Task text -->
+        <div class="form-group">
+          <label class="form-label" for="task-text">Task</label>
+          <input type="text" id="task-text" class="form-input" placeholder="What needs to be done?" autocomplete="off" required />
+          <span class="form-error" id="err-text"></span>
+        </div>
+
+        <!-- List / Category -->
+        <div class="form-group">
+          <label class="form-label" for="task-list">List</label>
+          <select id="task-list" class="form-input form-select">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <!-- Priority -->
+        <div class="form-group">
+          <label class="form-label">Priority</label>
+          <div class="priority-group" role="radiogroup" aria-label="Task priority">
+            <label class="priority-chip" data-priority="low">
+              <input type="radio" name="priority" value="low" /> Low
+            </label>
+            <label class="priority-chip" data-priority="medium">
+              <input type="radio" name="priority" value="medium" /> Medium
+            </label>
+            <label class="priority-chip" data-priority="high">
+              <input type="radio" name="priority" value="high" /> High
+            </label>
+          </div>
+        </div>
+
+        <!-- Date & Time row -->
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="task-date">Due Date</label>
+            <input type="date" id="task-date" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="task-time">Due Time</label>
+            <input type="time" id="task-time" class="form-input" />
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div class="form-group">
+          <label class="form-label" for="task-notes">Notes <span class="optional">(optional)</span></label>
+          <textarea id="task-notes" class="form-input form-textarea" placeholder="Any extra details…" rows="2"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" id="btn-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ░░ DELETE CONFIRM MODAL ░░ -->
+  <div id="confirm-overlay" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-card modal-card--sm">
+      <h2 class="modal-title" id="confirm-title">Delete task?</h2>
+      <p class="confirm-msg">This cannot be undone.</p>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="btn-confirm-cancel">Keep it</button>
+        <button class="btn btn-danger" id="btn-confirm-delete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ░░ MAIN LAYOUT ░░ -->
+  <div class="app">
+
+    <!-- ── SIDEBAR ────────────────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar" aria-label="Navigation">
+      <div class="sidebar-logo">
+        <span class="logo-text">Planner</span>
+        <span class="logo-dot">.</span>
+      </div>
+
+      <!-- Global filters -->
+      <nav class="sidebar-nav" aria-label="Filter tasks">
+        <p class="nav-section-label">Views</p>
+        <button class="nav-item active" data-filter="all">
+          <span class="nav-icon">◈</span> All Tasks
+          <span class="nav-count" id="count-all">0</span>
+        </button>
+        <button class="nav-item" data-filter="today">
+          <span class="nav-icon">◇</span> Today
+          <span class="nav-count" id="count-today">0</span>
+        </button>
+        <button class="nav-item" data-filter="upcoming">
+          <span class="nav-icon">◇</span> Upcoming
+          <span class="nav-count" id="count-upcoming">0</span>
+        </button>
+        <button class="nav-item" data-filter="completed">
+          <span class="nav-icon">◇</span> Completed
+          <span class="nav-count" id="count-completed">0</span>
+        </button>
+      </nav>
+
+      <!-- Custom lists -->
+      <div class="sidebar-lists">
+        <div class="lists-header">
+          <p class="nav-section-label">My Lists</p>
+          <button class="btn-icon-text" id="btn-add-list" aria-label="Add new list">+ New</button>
+        </div>
+        <div id="list-items" role="list">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Inline new-list input -->
+        <div id="new-list-form" class="new-list-form hidden">
+          <input type="text" id="new-list-input" class="form-input form-input--sm" placeholder="List name…" maxlength="24" />
+          <div class="new-list-actions">
+            <button class="btn btn-ghost btn--xs" id="btn-list-cancel">Cancel</button>
+            <button class="btn btn-primary btn--xs" id="btn-list-save">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar footer stats -->
+      <div class="sidebar-footer">
+        <div class="mini-stat">
+          <span class="mini-stat-num" id="stat-done">0</span>
+          <span class="mini-stat-label">done today</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-num" id="stat-overdue">0</span>
+          <span class="mini-stat-label">overdue</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── MAIN CONTENT ───────────────────────────────────────── -->
+    <main class="main" id="main-content">
+
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <!-- Mobile sidebar toggle -->
+          <button class="btn-hamburger" id="btn-hamburger" aria-label="Toggle sidebar" aria-expanded="false">
+            <span></span><span></span><span></span>
+          </button>
+          <div>
+            <h1 class="page-title" id="page-title">All Tasks</h1>
+            <p class="page-date" id="page-date"></p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <!-- Search -->
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input type="search" id="search-input" class="search-input" placeholder="Search tasks…" aria-label="Search tasks" />
+          </div>
+          <!-- Add task -->
+          <button class="btn btn-primary btn-add" id="btn-add-task" aria-label="Add new task">
+            <span aria-hidden="true">+</span> Add Task
+          </button>
+        </div>
+      </header>
+
+      <!-- Sort / filter bar -->
+      <div class="filter-bar" role="toolbar" aria-label="Sort and filter options">
+        <div class="sort-group">
+          <label class="sort-label" for="sort-select">Sort by</label>
+          <select id="sort-select" class="sort-select" aria-label="Sort tasks by">
+            <option value="created">Date added</option>
+            <option value="due">Due date</option>
+            <option value="priority">Priority</option>
+            <option value="alpha">A → Z</option>
+          </select>
+        </div>
+        <div class="filter-pills" role="group" aria-label="Filter by priority">
+          <button class="pill active" data-priority-filter="all">All</button>
+          <button class="pill" data-priority-filter="high">🔴 High</button>
+          <button class="pill" data-priority-filter="medium">🟡 Medium</button>
+          <button class="pill" data-priority-filter="low">🟢 Low</button>
+        </div>
+      </div>
+
+      <!-- Task list area -->
+      <div class="task-area" id="task-area">
+        <!-- Active tasks -->
+        <section class="task-section" id="section-active">
+          <ul class="task-list" id="task-list-active" aria-label="Active tasks" aria-live="polite">
+            <!-- Tasks injected here -->
+          </ul>
+        </section>
+
+        <!-- Completed tasks (collapsible) -->
+        <section class="task-section task-section--completed" id="section-completed" hidden>
+          <button class="completed-toggle" id="completed-toggle" aria-expanded="false">
+            <span class="toggle-arrow">▸</span>
+            Completed
+            <span class="nav-count" id="count-completed-inline">0</span>
+          </button>
+          <ul class="task-list task-list--completed" id="task-list-completed" aria-label="Completed tasks" aria-live="polite">
+            <!-- Completed tasks injected here -->
+          </ul>
+        </section>
+
+        <!-- Empty state -->
+        <div class="empty-state hidden" id="empty-state" aria-live="polite">
+          <div class="empty-illustration" aria-hidden="true">✎</div>
+          <p class="empty-title">Nothing here yet</p>
+          <p class="empty-sub">Add a task to get started.</p>
+        </div>
+      </div>
+    </main>
+  </div><!-- /.app -->
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
